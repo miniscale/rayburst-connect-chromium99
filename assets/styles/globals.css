@@ -1,0 +1,495 @@
+:root {
+  /* ── M3 Primary (Rayburst purple) ───────────────────────────────────── */
+  --color-primary: #7739cd;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #ecdcff;
+  --color-on-primary-container: #280056;
+  --color-brand: #7739cd;
+
+  /* ── M3 Surface Tonal System (6 layers) ─────────────────────────── */
+  --color-surface: #fffbff;
+  --color-surface-dim: #d5d0d5;
+  --color-surface-container-lowest: #fef8fc;
+  --color-surface-container-low: #f2ecf1;
+  --color-surface-container: #e9e4e8;
+  --color-surface-container-high: #e1dbe0;
+  --color-surface-container-highest: #d8d3d7;
+  /* A recessed well one step off the page: meters, tracks, hovered rows. */
+  --color-surface-well: var(--color-surface-container-low);
+
+  /* ── M3 On-Surface / Text ──────────────────────────────────────── */
+  --color-on-surface: #1d1b1e;
+  --color-on-surface-variant: #4a454e;
+
+  /* ── M3 Outline / Borders ──────────────────────────────────────── */
+  --color-outline: #7b757f;
+  --color-outline-variant: #cbc4cf;
+
+  /* ── M3 Semantic ───────────────────────────────────────────────── */
+  --color-error: #bb0947;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffd9dd;
+  --color-warning: #885200;
+  --color-success: #0a6d36;
+  --color-on-success: #ffffff;
+
+  /* ── M3 Inverse (toasts / snackbars) ───────────────────────────── */
+  --color-inverse-surface: #322f33;
+  --color-on-inverse-surface: #f5eff4;
+
+  /* ── Typography ────────────────────────────────────────────────── */
+  /* System faces only: a font the extension does not ship is whatever copy
+     the computer has, and a broken one garbles the text (#113). */
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+
+  /* ── Border Radius ─────────────────────────────────────────────── */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
+
+  /* ── Shadows ───────────────────────────────────────────────────── */
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+  --shadow-elevated: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+}
+
+/* Shared motion curves. */
+:root {
+  --m3-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --m3-ease-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --m3-ease-emphasized-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+/* ── Dark Mode (values from desktop Rayburst .dark block) ─────── */
+html.dark {
+  --color-primary: #d6baff;
+  --color-on-primary: #430089;
+  --color-primary-container: #5e16b4;
+  --color-on-primary-container: #ecdcff;
+
+  --color-surface: #1d1b1e;
+  --color-surface-dim: #141316;
+  --color-surface-container-lowest: #0f0e11;
+  --color-surface-container-low: #1d1b1e;
+  --color-surface-container: #211f22;
+  --color-surface-container-high: #2b292d;
+  --color-surface-container-highest: #363438;
+  /* Dark surface and container-low share a tone, so the well steps further. */
+  --color-surface-well: var(--color-surface-container-high);
+
+  --color-on-surface: #e7e1e6;
+  --color-on-surface-variant: #cbc4cf;
+
+  --color-outline: #958e99;
+  --color-outline-variant: #4a454e;
+
+  --color-error: #ffb2bc;
+  --color-on-error: #670023;
+  --color-error-container: #910034;
+  --color-success: #82d996;
+  --color-on-success: #003918;
+  --color-warning: #ffb869;
+
+  --color-inverse-surface: #e7e1e6;
+  --color-on-inverse-surface: #322f33;
+
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.25), 0 1px 2px -1px rgb(0 0 0 / 0.2);
+  --shadow-elevated: 0 4px 6px -1px rgb(0 0 0 / 0.35), 0 2px 4px -2px rgb(0 0 0 / 0.25);
+}
+
+/* ── Global Reset ────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-on-surface);
+  background: var(--color-surface);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Card Component ──────────────────────────────────────────────── */
+.card {
+  background: var(--color-surface-container);
+  border: 1px solid var(--color-outline-variant);
+  border-radius: var(--radius-xl);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Section Header ──────────────────────────────────────────────── */
+.section-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-on-surface-variant);
+  margin-bottom: 0.75rem;
+}
+
+/* ── Settings Groups ─────────────────────────────────────────────── */
+.settings-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-group + .settings-group {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-outline-variant);
+}
+
+.settings-group-title {
+  margin: 0 0 16px;
+  color: var(--color-on-surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.settings-row.n-form-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.settings-row .n-form-item-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-row .n-form-item-blank {
+  justify-content: flex-end;
+}
+
+.settings-section > .settings-row + .settings-row,
+.settings-group > .settings-row + .settings-row {
+  margin-top: 12px;
+}
+
+.settings-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 0 18px;
+}
+
+.settings-row--nested.n-form-item {
+  margin-bottom: 0;
+}
+
+/* A short explanation under the setting it belongs to. */
+.settings-hint {
+  margin: -4px 0 0;
+  color: var(--color-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+/* Shared Vue transitions. */
+
+.media-forward-enter-active,
+.media-forward-leave-active,
+.media-back-enter-active,
+.media-back-leave-active {
+  transition:
+    transform 200ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 200ms ease;
+}
+.media-forward-leave-active,
+.media-back-leave-active {
+  position: absolute;
+  inset: 0;
+}
+.media-forward-enter-from,
+.media-back-leave-to {
+  transform: translateX(32px);
+  opacity: 0;
+}
+.media-forward-leave-to,
+.media-back-enter-from {
+  transform: translateX(-32px);
+  opacity: 0;
+}
+
+/* ── fade: shared-axis scale transition ──────────────────────────── */
+.fade-enter-active {
+  transition:
+    opacity 0.2s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.fade-leave-active {
+  transition:
+    opacity 0.15s cubic-bezier(0.3, 0, 0.8, 0.15),
+    transform 0.15s cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+  transform: scale(0.98);
+}
+
+/* ── section: options section switch (fade + shared-axis slide) ──── */
+/* Direction follows nav order: moving to a lower tab enters from below,
+ * moving to a higher tab enters from above. App.vue picks the transition
+ * name via `section-down` / `section-up`. */
+.section-down-enter-active,
+.section-up-enter-active {
+  transition:
+    opacity 0.2s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.2s cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+.section-down-leave-active,
+.section-up-leave-active {
+  transition:
+    opacity 0.15s cubic-bezier(0.3, 0, 0.8, 0.15),
+    transform 0.15s cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+/* Forward (down the nav): new content rises from below, old exits upward. */
+.section-down-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.section-down-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Reverse (up the nav): new content drops from above, old exits downward. */
+.section-up-enter-from {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.section-up-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* ── text-swap: vertical roll for in-button text changes ─────────── */
+/* Old text rolls up + fades out, new text enters from below + fades in.
+ * No scale — avoids parent (button) size jitter.
+ * Fast durations (120ms/150ms) for snappy button feel.
+ *
+ * text-swap-reverse: opposite direction for bidirectional state toggles.
+ * Use `:name="forward ? 'text-swap' : 'text-swap-reverse'"` in Vue. */
+.text-swap-enter-active,
+.text-swap-reverse-enter-active {
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.text-swap-leave-active,
+.text-swap-reverse-leave-active {
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+
+/* Forward: leave ↑, enter from ↓ */
+.text-swap-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.text-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* Reverse: leave ↓, enter from ↑ */
+.text-swap-reverse-enter-from {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.text-swap-reverse-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* ── pop: a control appearing or leaving where it is needed ─────── */
+.pop-enter-active,
+.pop-leave-active,
+.pop-move {
+  transition:
+    opacity 0.18s var(--m3-ease-emphasized),
+    transform 0.18s var(--m3-ease-emphasized);
+}
+
+.pop-enter-from,
+.pop-leave-to {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+/* ── Popovers: menus, selects and tooltips grow out of their anchor ─
+   Naive scales from the anchor-side origin it sets; this gives that
+   motion a decelerating entrance, a short drop and a quicker exit. */
+body .n-popover-shared.popover-transition-enter-active {
+  transition:
+    opacity 0.16s var(--m3-ease-emphasized-decel),
+    transform 0.26s var(--m3-ease-emphasized-decel);
+}
+
+body .n-popover-shared.popover-transition-leave-active {
+  transition:
+    opacity 0.12s var(--m3-ease-emphasized-accel),
+    transform 0.12s var(--m3-ease-emphasized-accel);
+}
+
+body .n-popover-shared.popover-transition-enter-from,
+body .n-popover-shared.popover-transition-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body .n-popover-shared.popover-transition-enter-active,
+  body .n-popover-shared.popover-transition-leave-active {
+    transition: opacity 0.12s linear;
+  }
+
+  body .n-popover-shared.popover-transition-enter-from,
+  body .n-popover-shared.popover-transition-leave-to {
+    transform: none;
+  }
+}
+
+/* ── icon-swap: a control's icon crossfading in place ──────────── */
+/* Both icons share the spot: the old one leaves the flow and fades out
+   while the new one fades in, so there is no gap and nothing travels. */
+.n-icon:has(> .icon-swap-leave-active) {
+  position: relative;
+}
+
+.icon-swap-enter-active,
+.icon-swap-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s var(--m3-ease-emphasized-decel);
+}
+
+.icon-swap-leave-active {
+  position: absolute;
+  inset: 0;
+}
+
+.icon-swap-enter-from,
+.icon-swap-leave-to {
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-swap-enter-active,
+  .icon-swap-leave-active {
+    transition: opacity 0.12s linear;
+  }
+
+  .icon-swap-enter-from,
+  .icon-swap-leave-to {
+    transform: none;
+  }
+}
+
+/* ── phase-switch: vertical content swap for state transitions ───── */
+.phase-switch-enter-active {
+  transition:
+    opacity 0.25s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.phase-switch-leave-active {
+  transition:
+    opacity 0.15s cubic-bezier(0.3, 0, 0.8, 0.15),
+    transform 0.15s cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+.phase-switch-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.phase-switch-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+/* Site-rule list transitions. Leaving rows exit normal layout. */
+
+.list-item-enter-active {
+  transition: all 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.list-item-leave-active {
+  transition: all 0.2s cubic-bezier(0.3, 0, 0.8, 0.15);
+  position: absolute;
+  width: 100%;
+}
+
+.list-item-enter-from {
+  opacity: 0;
+  transform: translateY(24px) scale(0.97);
+}
+
+.list-item-leave-to {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.97);
+}
+
+.list-item-move {
+  transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ── Scrollbar (M3-aware, desktop-aligned) ───────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--color-on-surface) 25%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-on-surface) 40%, transparent);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ── Reduced Motion ──────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

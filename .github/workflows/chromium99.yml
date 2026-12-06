@@ -145,10 +145,10 @@ jobs:
           mkdir -p "$asset_dir"
           if [ "$SIGNED" = 'true' ]; then
             packages=(.output/chromium99-packages/*.crx .output/chromium99-packages/*.zip .output/chromium99-packages/*.json)
-            signing_note='Includes a verified CRX3 with the pinned extension ID and its ZIP payload.'
+            signing_note='包含已通过签名校验的 CRX3 安装包及对应的 ZIP 解压加载包，扩展 ID 保持不变。'
           else
             packages=(.output/*-chromium-mv3.zip)
-            signing_note='Unsigned ZIP only: CRX_PRIVATE_KEY is not configured. No CRX was produced.'
+            signing_note='当前仅提供未签名的 ZIP 包：尚未配置 CRX_PRIVATE_KEY，因此未生成 CRX。'
           fi
           test "${#packages[@]}" -gt 0
           cp -- "${packages[@]}" "$asset_dir/"
@@ -159,14 +159,14 @@ jobs:
           assets+=("$asset_dir/SHA256SUMS.txt")
           notes="$RUNNER_TEMP/chromium99-release-notes.md"
           {
-            printf 'Chromium 99 compatibility testing build based on Rayburst Connect %s.\n\n' "$version"
+            printf '基于 Rayburst Connect %s 的 Chromium 99 兼容测试版。\n\n' "$version"
             printf '%s\n\n' "$signing_note"
-            printf -- '- Source commit: `%s`\n- Upstream checkpoint: `%s`\n' "$source_sha" "$upstream_sha"
-            printf -- '- Build: %s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
-            printf 'All compilation, test, lint, locale, media-contract, formatting and Chromium 99 package checks passed. Actual browser compatibility still requires user testing.\n\n'
-            printf 'Download the CRX when available, or extract the ZIP and load it unpacked. SHA256SUMS.txt covers every attached package. See COMPATIBILITY-CHROMIUM99.md in the source for installation and feature limits.\n'
+            printf -- '- 源码提交：`%s`\n- 上游同步基准：`%s`\n' "$source_sha" "$upstream_sha"
+            printf -- '- 构建记录：%s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf '已通过编译、测试、代码检查、翻译校验、媒体契约检查、格式检查及 Chromium 99 打包约束检查。实际浏览器兼容性仍需使用者测试。\n\n'
+            printf '安装时可下载 CRX 安装包，或解压 ZIP 后通过浏览器的“加载已解压的扩展程序”安装。SHA256SUMS.txt 提供全部附件的 SHA-256 校验值。安装方法和功能限制见源码中的 COMPATIBILITY-CHROMIUM99.md。\n'
           } > "$notes"
           gh release create "$tag" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$source_sha" \
-            --title "Chromium 99 — v${version} build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --title "Chromium 99 兼容版 — v${version}（构建 ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}）" \
             --notes-file "$notes" --prerelease

@@ -128,3 +128,45 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
+
+      - name: Publish packaged build as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ steps.signing.outputs.configured }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          version=$(node -p "require('./package.json').version")
+          source_sha=$(git rev-parse HEAD)
+          upstream_sha=$(tr -d '\n\r' < .github/upstream-revision)
+          tag="chromium99-v${version}-build.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          asset_dir="$RUNNER_TEMP/chromium99-release"
+          mkdir -p "$asset_dir"
+          if [ "$SIGNED" = 'true' ]; then
+            packages=(.output/chromium99-packages/*.crx .output/chromium99-packages/*.zip .output/chromium99-packages/*.json)
+            signing_note='Includes a verified CRX3 with the pinned extension ID and its ZIP payload.'
+          else
+            packages=(.output/*-chromium-mv3.zip)
+            signing_note='Unsigned ZIP only: CRX_PRIVATE_KEY is not configured. No CRX was produced.'
+          fi
+          test "${#packages[@]}" -gt 0
+          cp -- "${packages[@]}" "$asset_dir/"
+          assets=("$asset_dir"/*)
+          for file in "${assets[@]}"; do
+            (cd "$asset_dir" && sha256sum -- "${file##*/}")
+          done > "$asset_dir/SHA256SUMS.txt"
+          assets+=("$asset_dir/SHA256SUMS.txt")
+          notes="$RUNNER_TEMP/chromium99-release-notes.md"
+          {
+            printf 'Chromium 99 compatibility testing build based on Rayburst Connect %s.\n\n' "$version"
+            printf '%s\n\n' "$signing_note"
+            printf -- '- Source commit: `%s`\n- Upstream checkpoint: `%s`\n' "$source_sha" "$upstream_sha"
+            printf -- '- Build: %s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf 'All compilation, test, lint, locale, media-contract, formatting and Chromium 99 package checks passed. Actual browser compatibility still requires user testing.\n\n'
+            printf 'Download the CRX when available, or extract the ZIP and load it unpacked. SHA256SUMS.txt covers every attached package. See COMPATIBILITY-CHROMIUM99.md in the source for installation and feature limits.\n'
+          } > "$notes"
+          gh release create "$tag" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" --target "$source_sha" \
+            --title "Chromium 99 — v${version} build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --notes-file "$notes" --prerelease

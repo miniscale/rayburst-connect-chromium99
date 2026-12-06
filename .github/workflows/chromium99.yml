@@ -116,6 +116,7 @@ jobs:
             .output/chromium99-packages/*.zip
             .output/chromium99-packages/*.json
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 30
 
       - name: Upload validated unpacked build
@@ -125,4 +126,5 @@ jobs:
           name: chromium99-unsigned-${{ github.run_number }}
           path: .output/*-chromium-mv3.zip
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 30

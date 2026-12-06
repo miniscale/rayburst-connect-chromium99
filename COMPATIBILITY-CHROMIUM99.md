@@ -38,6 +38,16 @@ The archive test invokes `python3` by default. On Windows, set the `PYTHON` envi
 
 The local build intentionally does not use `--mode store`: it retains the existing public extension key for native-host identity. No private signing key is included. Do not run the release scripts or submit this derivative to a store as part of local installation.
 
+## Automated packaging and upstream updates
+
+The `Chromium 99 CRX` workflow runs on pushes to master, manually from Actions, and daily at 20:23 UTC (04:23 China time the following day). Scheduled runs and manual runs with `sync_upstream` enabled compare upstream main with `.github/upstream-revision`. The initial checkpoint was verified against the original supplied source.
+
+Git applies the upstream delta using three-way conflict detection. This derivative owns `.github`, so upstream automation is excluded. A conflict stops the run without pushing changes or advancing the checkpoint. Clean updates must pass compilation, tests, lint, translation and media-contract checks, formatting, a production build and Chromium 99 manifest/target checks before being committed and pushed. A concurrent change on master causes a normal non-fast-forward push failure; the workflow never force-pushes. Passing these checks does not prove every new upstream feature works on Chromium 99.
+
+Successful runs upload versioned build artifacts for 30 days. To enable signed CRX output with the same identity as the previously supplied CRX, create a repository Actions secret named `CRX_PRIVATE_KEY` containing the existing signing PEM. Do not commit the key. The pinned extension ID is `deogpdgakaaahglhiijkllkbcjjledkd`. If the secret is absent, the workflow warns and uploads the validated unsigned ZIP instead; upstream synchronization still works. A wrong key fails CRX verification rather than silently changing the identity.
+
+Chrome creates the CRX3 package. Verification checks its developer signature, pinned ID, ZIP CRCs and every file against the staged build. Download artifacts from the workflow run in Actions; this does not configure automatic installation or browser updates. The workflow does not publish to extension stores or run upstream release automation.
+
 ## Local installation and acceptance
 
 1. Extract the extension ZIP to a permanent directory. The directory selected for loading must contain manifest.json directly.

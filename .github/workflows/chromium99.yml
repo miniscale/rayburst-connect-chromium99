@@ -1,0 +1,128 @@
+name: Chromium 99 CRX
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      sync_upstream:
+        description: Merge upstream main before building
+        type: boolean
+        default: false
+  schedule:
+    - cron: '23 20 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium99-master
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Merge upstream without publishing
+        if: github.event_name == 'schedule' || inputs.sync_upstream == true
+        id: sync
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node --experimental-strip-types scripts/sync-upstream.ts
+
+      - uses: ./.github/actions/setup-node-pnpm
+
+      - name: Verify candidate source
+        run: |
+          pnpm compile
+          pnpm test --maxWorkers=2
+          pnpm lint
+          pnpm lint:i18n
+          pnpm media:contract:check
+          pnpm format:check
+
+      - name: Build Chromium 99
+        run: pnpm exec wxt zip -b chromium
+
+      - name: Check Chromium 99 package constraints
+        run: node --import tsx scripts/check-chromium99.ts
+
+      - name: Publish only the verified upstream merge
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git commit -m "Merge upstream main after Chromium 99 verification"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:master
+
+      - name: Check signing configuration
+        id: signing
+        env:
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+        run: |
+          if [ -n "$CRX_PRIVATE_KEY" ]; then
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::CRX_PRIVATE_KEY is missing. Add the existing signing key as a repository secret to enable stable-ID CRX packaging.'
+          fi
+
+      - name: Sign CRX with stable local identity
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          CRX_PRIVATE_KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+          CRX_EXPECTED_ID: deogpdgakaaahglhiijkllkbcjjledkd
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CRX_PRIVATE_KEY"
+          umask 077
+          key_file="$RUNNER_TEMP/chromium99.pem"
+          trap 'rm -f "$key_file"' EXIT
+          printf '%s\n' "$CRX_PRIVATE_KEY" > "$key_file"
+          node --import tsx scripts/prepare-crx.ts
+          xvfb-run -a google-chrome \
+            --pack-extension="$PWD/.output/crx-stage" \
+            --pack-extension-key="$key_file" \
+            --user-data-dir="$RUNNER_TEMP/crx-profile" \
+            --no-first-run --no-default-browser-check --no-message-box
+          node --import tsx scripts/verify-crx.ts
+
+      - name: Upload signed package
+        if: steps.signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: chromium99-${{ github.run_number }}
+          path: |
+            .output/chromium99-packages/*.crx
+            .output/chromium99-packages/*.zip
+            .output/chromium99-packages/*.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload validated unpacked build
+        if: steps.signing.outputs.configured != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: chromium99-unsigned-${{ github.run_number }}
+          path: .output/*-chromium-mv3.zip
+          if-no-files-found: error
+          retention-days: 30

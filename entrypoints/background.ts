@@ -3,6 +3,7 @@ import { MediaApiError } from '@/lib/api';
 import { browser, type Browser } from 'wxt/browser';
 import { DownloadOrchestrator, type DownloadCandidate } from '@/lib/download/orchestrator';
 import { holdChromiumDownload } from '@/lib/download/chromium-takeover';
+import { restoreBrowserDownload } from '@/lib/download/restore';
 import { DuplicateDownloadGuard } from '@/lib/download/duplicate-guard';
 import { RequestHeaderContextStore } from '@/lib/download/request-context';
 import { parseFirefoxDownloadResponse } from '@/lib/download/firefox-response';
@@ -257,45 +258,26 @@ export default defineBackground(() => {
 
   // ─── Orchestrator ─────────────────────────────────────
 
-  /**
-   * Chromium cannot resume a download whose filename is still held, and the
-   * download stays paused once the filename is released. Resume it as soon as
-   * the browser allows. Firefox reports a paused download as interrupted
-   * (#107), so whether it can resume decides, not its state.
-   */
   async function resumeDownload(id: number): Promise<void> {
-    let settled = false;
-    const settle = async () => {
-      const [item] = await browser.downloads.search({ id });
-      // Still held: a later change makes it resumable.
-      if (settled || (item?.state === 'in_progress' && !item.canResume)) return;
-      settled = true;
-      browser.downloads.onChanged.removeListener(listener);
-      if (!item?.canResume) return;
-      await browser.downloads.resume(id).catch((error: unknown) => {
-        logWarn('download_restore_failed', 'Browser download could not be resumed', {
-          downloadId: id,
-          error: errorMessage(error),
-        });
+    try {
+      await restoreBrowserDownload(browser.downloads, id);
+    } catch (error) {
+      logWarn('download_restore_failed', 'Browser download could not be resumed', {
+        downloadId: id,
+        error: errorMessage(error),
       });
-    };
-    // Listen before looking, so the change cannot slip in between.
-    const listener = (delta: Browser.downloads.DownloadDelta) => {
-      if (delta.id !== id) return;
-      settle().catch((error: unknown) => {
-        logWarn('download_restore_failed', 'Browser download could not be resumed', {
-          downloadId: id,
-          error: errorMessage(error),
-        });
-      });
-    };
-    browser.downloads.onChanged.addListener(listener);
-    await settle();
+      throw error;
+    }
   }
 
   const browserBypass = new BrowserBypass();
   const orchestrator = new DownloadOrchestrator({
     extensionId: browser.runtime.id,
+    onHandoffStage: (downloadId, stage) =>
+      logInfo('download_handoff_stage', 'Browser download handoff progressed', {
+        downloadId,
+        stage,
+      }),
     downloads: {
       cancel: (id) => browser.downloads.cancel(id),
       erase: (query) => browser.downloads.erase(query).then(() => {}),
@@ -517,10 +499,21 @@ export default defineBackground(() => {
     await orchestrator.handleFirefoxCreatedDownload(createBrowserDownloadItem(item));
   }
 
-  async function handleChromiumTakeover(item: Browser.downloads.DownloadItem): Promise<boolean> {
+  async function handleChromiumTakeover(
+    item: Browser.downloads.DownloadItem,
+    releaseFilename: () => void,
+  ): Promise<boolean> {
+    logInfo('download_handoff_stage', 'Browser download handoff started', {
+      downloadId: item.id,
+      stage: 'configuration',
+      url: item.url,
+    });
+    // Persist evidence before pausing, even on the worker's first download.
+    await diagnosticLog.flush();
     await ensureConfigLoaded();
     return orchestrator.handleChromiumTakeover(
       createBrowserDownloadItem(item, 'browser-determined'),
+      releaseFilename,
     );
   }
 
@@ -583,7 +576,7 @@ export default defineBackground(() => {
     }
 
     return holdChromiumDownload(
-      () => handleChromiumTakeover(item),
+      (releaseFilename) => handleChromiumTakeover(item, releaseFilename),
       (error) => logDownloadHandlerError(item, error),
       suggest,
       () =>

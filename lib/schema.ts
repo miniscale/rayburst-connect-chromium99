@@ -325,6 +325,7 @@ const DiagnosticCodeSchema = z.enum([
   'download_pause_failed',
   'download_pause_slow',
   'download_handoff_deadline',
+  'download_handoff_stage',
   'download_handler_failed',
   'media_discovery_failed',
   'firefox_interception_failed',

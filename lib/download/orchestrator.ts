@@ -68,6 +68,8 @@ export interface OrchestratorDeps {
   onDesktopUnreachable?: () => void;
   /** This extension's ID; its own browser fallback downloads are never taken over. */
   extensionId?: string;
+  /** Record progress before work that may outlive the worker. */
+  onHandoffStage?: (id: number, stage: HandoffStage) => void;
 }
 
 /** Download data shared by browser downloads and Firefox response interception. */
@@ -172,7 +174,7 @@ function schemeOf(url: string): string {
 export const PAUSE_DEADLINE_MS = 3_000;
 
 /** The step a browser download's handoff is at. */
-export type HandoffStage = 'pause' | 'desktop' | 'request' | 'send' | 'release';
+export type HandoffStage = 'pause' | 'desktop' | 'request' | 'send' | 'release' | 'cancel';
 
 /** Browser names are already decoded text. The engine owns final path policy. */
 function filenameHint(value: string): string | undefined {
@@ -198,9 +200,14 @@ export class DownloadOrchestrator {
     return this.stages.get(id);
   }
 
+  private setStage(id: number, stage: HandoffStage): void {
+    this.stages.set(id, stage);
+    this.deps.onHandoffStage?.(id, stage);
+  }
+
   /** Pauses a browser download; a pause that hangs does not hold the handoff. */
   private async pause(item: DownloadItem): Promise<void> {
-    this.stages.set(item.id, 'pause');
+    this.setStage(item.id, 'pause');
     const paused = await withDeadline(
       this.deps.downloads.pause(item.id).then(() => true),
       PAUSE_DEADLINE_MS,
@@ -228,7 +235,7 @@ export class DownloadOrchestrator {
     return this.handOverPaused(item, 'firefox-download');
   }
 
-  async handleChromiumTakeover(item: DownloadItem): Promise<boolean> {
+  async handleChromiumTakeover(item: DownloadItem, releaseFilename?: () => void): Promise<boolean> {
     if (item.state !== 'in_progress' || !this.evaluateCandidate(item)) return false;
     // Holding the filename does not stop the transfer. Pause it so the browser
     // does not download while the desktop dialog waits for the user.
@@ -243,24 +250,30 @@ export class DownloadOrchestrator {
         'warn',
       );
       try {
-        return await this.handleBrowserDownload(item, 'chromium-download');
+        return await this.handleBrowserDownload(item, 'chromium-download', releaseFilename);
       } finally {
         this.stages.delete(item.id);
       }
     }
-    return this.handOverPaused(item, 'chromium-download');
+    return this.handOverPaused(item, 'chromium-download', releaseFilename);
   }
 
   /** The browser resumes its paused download unless the desktop took it. */
-  private async handOverPaused(item: DownloadItem, source: DownloadSource): Promise<boolean> {
+  private async handOverPaused(
+    item: DownloadItem,
+    source: DownloadSource,
+    releaseFilename?: () => void,
+  ): Promise<boolean> {
     try {
-      const claimed = await this.handleBrowserDownload(item, source);
+      const claimed = await this.handleBrowserDownload(item, source, releaseFilename);
       if (!claimed) {
-        this.stages.set(item.id, 'release');
+        this.setStage(item.id, 'release');
+        releaseFilename?.();
         await this.deps.downloads.resume(item.id);
       }
       return claimed;
     } catch (error) {
+      releaseFilename?.();
       await this.deps.downloads.resume(item.id);
       throw error;
     } finally {
@@ -271,10 +284,15 @@ export class DownloadOrchestrator {
   private async handleBrowserDownload(
     item: DownloadItem,
     source: DownloadSource,
+    releaseFilename?: () => void,
   ): Promise<boolean> {
     if (item.state !== 'in_progress') return false;
     if (!(await this.handleCandidate(item, source))) return false;
-    // The desktop owns the download, or the user declined it there.
+    // The desktop owns the download, or the user declined it there. Older
+    // Chromium can defer cancellation until filename determination finishes.
+    // Keep the item paused, but release its filename before awaiting cancel.
+    this.setStage(item.id, 'cancel');
+    releaseFilename?.();
     await this.cancelBrowserDownload(item.id);
     return true;
   }
@@ -306,7 +324,7 @@ export class DownloadOrchestrator {
       return true;
     }
     const stage = (next: HandoffStage) => {
-      if ('id' in item && typeof item.id === 'number') this.stages.set(item.id, next);
+      if ('id' in item && typeof item.id === 'number') this.setStage(item.id, next);
     };
     stage('desktop');
     const readiness = await this.prepareDesktop(this.deps.getSettings());

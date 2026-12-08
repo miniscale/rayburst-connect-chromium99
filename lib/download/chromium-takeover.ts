@@ -7,11 +7,12 @@ export const CHROMIUM_FILENAME_DEADLINE_MS = 12_000;
 
 /**
  * Defer filename selection until handoff settles, preserving the original request.
- * A claimed download is already cancelled, so only a released one gets a filename.
+ * The handoff releases the filename before cancelling or resuming: older
+ * Chromium may defer either operation until filename determination completes.
  * A handoff still open near Chromium's deadline names the paused download then.
  */
 export function holdChromiumDownload(
-  handoff: () => Promise<boolean>,
+  handoff: (releaseFilename: () => void) => Promise<boolean>,
   onError: (error: unknown) => void,
   suggest: () => void,
   onDeadline?: () => void,
@@ -28,7 +29,7 @@ export function holdChromiumDownload(
     release();
   }, CHROMIUM_FILENAME_DEADLINE_MS);
   void Promise.resolve()
-    .then(handoff)
+    .then(() => handoff(release))
     .catch((error: unknown) => {
       onError(error);
       return false;

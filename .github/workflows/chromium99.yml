@@ -158,14 +158,18 @@ jobs:
           done > "$asset_dir/SHA256SUMS.txt"
           assets+=("$asset_dir/SHA256SUMS.txt")
           notes="$RUNNER_TEMP/chromium99-release-notes.md"
+          changelog="$RUNNER_TEMP/chromium99-changelog.md"
+          RELEASE_TAG="$tag" node --import tsx scripts/chromium99-release-notes.ts > "$changelog"
           {
             printf '基于 Rayburst Connect %s 的 Chromium 99 兼容测试版。\n\n' "$version"
-            printf '%s\n\n' "$signing_note"
+            cat "$changelog"
+            printf '\n## 安装与构建信息\n\n%s\n\n' "$signing_note"
             printf -- '- 源码提交：`%s`\n- 上游同步基准：`%s`\n' "$source_sha" "$upstream_sha"
             printf -- '- 构建记录：%s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
             printf '已通过编译、测试、代码检查、翻译校验、媒体契约检查、格式检查及 Chromium 99 打包约束检查。实际浏览器兼容性仍需使用者测试。\n\n'
             printf '安装时可下载 CRX 安装包，或解压 ZIP 后通过浏览器的“加载已解压的扩展程序”安装。SHA256SUMS.txt 提供全部附件的 SHA-256 校验值。安装方法和功能限制见源码中的 COMPATIBILITY-CHROMIUM99.md。\n'
           } > "$notes"
+          cat "$notes" >> "$GITHUB_STEP_SUMMARY"
           gh release create "$tag" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$source_sha" \
             --title "Chromium 99 兼容版 — v${version}（构建 ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}）" \

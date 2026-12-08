@@ -4,10 +4,12 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export const UPSTREAM_REPOSITORY = 'AnInsomniacy/rayburst-connect';
+
 /** Apply the upstream delta with Git's three-way conflict detection; never commit or push. */
 export function prepareUpstreamUpdate(
   root: string,
-  remote = 'https://github.com/AnInsomniacy/rayburst-connect.git',
+  remote = `https://github.com/${UPSTREAM_REPOSITORY}.git`,
 ): boolean {
   const git = (...args: string[]) =>
     execFileSync('git', args, {

@@ -106,29 +106,6 @@ jobs:
             --no-first-run --no-default-browser-check --no-message-box
           node --import tsx scripts/verify-crx.ts
 
-      - name: Upload signed package
-        if: steps.signing.outputs.configured == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: chromium99-${{ github.run_number }}
-          path: |
-            .output/chromium99-packages/*.crx
-            .output/chromium99-packages/*.zip
-            .output/chromium99-packages/*.json
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 30
-
-      - name: Upload validated unpacked build
-        if: steps.signing.outputs.configured != 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: chromium99-unsigned-${{ github.run_number }}
-          path: .output/*-chromium-mv3.zip
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 30
-
       - name: Publish packaged build as a GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

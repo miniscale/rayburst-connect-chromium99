@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-node@v6
+        if: github.event_name == 'schedule' || inputs.sync_upstream == true
         with:
           node-version-file: .nvmrc
 
@@ -49,13 +50,7 @@ jobs:
       - uses: ./.github/actions/setup-node-pnpm
 
       - name: Verify candidate source
-        run: |
-          pnpm compile
-          pnpm test --maxWorkers=2
-          pnpm lint
-          pnpm lint:i18n
-          pnpm media:contract:check
-          pnpm format:check
+        run: bash .github/scripts/check-chromium99-source.sh
 
       - name: Build Chromium 99
         run: pnpm exec wxt zip -b chromium

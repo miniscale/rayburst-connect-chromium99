@@ -120,11 +120,14 @@ jobs:
           if [ "$SIGNED" = 'true' ]; then
             base=".output/chromium99-packages/rayburst-connect-${version}-chromium99"
             packages+=("$base.crx" "$base.zip" "$base.json")
-            signing_note='另附已通过签名校验的 CRX3 安装包、对应的载荷 ZIP 和签名信息。'
+            signing_note='签名安装请选择 `*-chromium-mv3.crx`。它与旧命名的 `*-chromium99.crx` 内容完全相同，扩展 ID 不变。另附载荷 ZIP 和签名信息。'
           else
             signing_note='未配置 CRX_PRIVATE_KEY，本次仅提供 MV3 ZIP。'
           fi
           cp -- "${packages[@]}" "$asset_dir/"
+          if [ "$SIGNED" = 'true' ]; then
+            cp -- "$base.crx" "$asset_dir/rayburst-connect-${version}-chromium-mv3.crx"
+          fi
           assets=("$asset_dir"/*)
           for file in "${assets[@]}"; do
             (cd "$asset_dir" && sha256sum -- "${file##*/}")

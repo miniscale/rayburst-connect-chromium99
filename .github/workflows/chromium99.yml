@@ -52,11 +52,13 @@ jobs:
       - name: Verify candidate source
         run: bash .github/scripts/check-chromium99-source.sh
 
-      - name: Build Chromium 99
-        run: pnpm exec wxt zip -b chromium
+      - name: Build Chromium 99 MV3 ZIP
+        run: pnpm exec wxt zip -b chromium --mv3
 
       - name: Check Chromium 99 package constraints
-        run: node --import tsx scripts/check-chromium99.ts
+        run: |
+          node --import tsx scripts/check-chromium99.ts
+          python3 .github/scripts/check-mv3.py
 
       - name: Publish only the verified upstream merge
         if: steps.sync.outputs.changed == 'true'
@@ -108,21 +110,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
           version=$(node -p "require('./package.json').version")
           source_sha=$(git rev-parse HEAD)
           upstream_sha=$(tr -d '\n\r' < .github/upstream-revision)
           tag="chromium99-v${version}-build.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           asset_dir="$RUNNER_TEMP/chromium99-release"
           mkdir -p "$asset_dir"
+          packages=(".output/rayburst-connect-${version}-chromium-mv3.zip")
           if [ "$SIGNED" = 'true' ]; then
-            packages=(.output/chromium99-packages/*.crx .output/chromium99-packages/*.zip .output/chromium99-packages/*.json)
-            signing_note='包含已通过签名校验的 CRX3 安装包及对应的 ZIP 解压加载包，扩展 ID 保持不变。'
+            base=".output/chromium99-packages/rayburst-connect-${version}-chromium99"
+            packages+=("$base.crx" "$base.zip" "$base.json")
+            signing_note='另附已通过签名校验的 CRX3 安装包、对应的载荷 ZIP 和签名信息。'
           else
-            packages=(.output/*-chromium-mv3.zip)
-            signing_note='当前仅提供未签名的 ZIP 包：尚未配置 CRX_PRIVATE_KEY，因此未生成 CRX。'
+            signing_note='未配置 CRX_PRIVATE_KEY，本次仅提供 MV3 ZIP。'
           fi
-          test "${#packages[@]}" -gt 0
           cp -- "${packages[@]}" "$asset_dir/"
           assets=("$asset_dir"/*)
           for file in "${assets[@]}"; do
@@ -139,7 +140,7 @@ jobs:
             printf -- '- 源码提交：`%s`\n- 上游同步基准：`%s`\n' "$source_sha" "$upstream_sha"
             printf -- '- 构建记录：%s/%s/actions/runs/%s\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
             printf '已通过编译、测试、代码检查、翻译校验、媒体契约检查、格式检查及 Chromium 99 打包约束检查。实际浏览器兼容性仍需使用者测试。\n\n'
-            printf '安装时可下载 CRX 安装包，或解压 ZIP 后通过浏览器的“加载已解压的扩展程序”安装。SHA256SUMS.txt 提供全部附件的 SHA-256 校验值。安装方法和功能限制见源码中的 COMPATIBILITY-CHROMIUM99.md。\n'
+            printf '手动安装请解压 `*-chromium-mv3.zip`，选择“加载已解压的扩展程序”。此包保留清单公钥，可固定解压加载时的扩展 ID。SHA256SUMS.txt 提供全部附件的 SHA-256 校验值。安装方法和功能限制见源码中的 COMPATIBILITY-CHROMIUM99.md。\n'
           } > "$notes"
           cat "$notes" >> "$GITHUB_STEP_SUMMARY"
           gh release create "$tag" "${assets[@]}" \

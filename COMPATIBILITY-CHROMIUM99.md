@@ -31,7 +31,9 @@ pnpm test --maxWorkers=2
 pnpm lint
 pnpm lint:i18n
 pnpm format:check
-pnpm exec wxt zip -b chromium
+pnpm exec wxt zip -b chromium --mv3
+node --import tsx scripts/check-chromium99.ts
+python3 .github/scripts/check-mv3.py
 ```
 
 The archive test invokes `python3` by default. On Windows, set the `PYTHON` environment variable to a working Python executable before running tests.
@@ -52,7 +54,7 @@ Chrome creates the CRX3 package. Verification checks its developer signature, pi
 
 ## Local installation and acceptance
 
-1. Extract the extension ZIP to a permanent directory. The directory selected for loading must contain manifest.json directly.
+1. Extract `*-chromium-mv3.zip` to a permanent directory. This attachment retains the manifest public key and is available with or without CRX signing. The separate `*-chromium99.zip` is the CRX payload without that key. The directory selected for loading must contain manifest.json directly.
 2. Open the browser's extension management page, enable developer mode and use Load unpacked. Keep an exported backup of existing extension settings before replacing an installation with the same identity.
 3. Open options, enter the desktop port and API key, use Test Connection, then Save. Confirm the saved-state indicator before closing.
 4. Reopen options immediately, and once more after a browser restart, to check persistence.

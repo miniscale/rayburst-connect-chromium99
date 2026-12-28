@@ -101,8 +101,10 @@ export function startMediaDiscovery(options: {
     documentUrl?: string,
   ) {
     await options.ensureConfig();
-    const detected = selectMedia(input, options.settings().mediaDiscovery);
+    const settings = options.settings().mediaDiscovery;
+    if (!settings.enabled || tabId < 0 || frameId < 0) return;
     const transportMedia = detectMedia(input);
+    const detected = selectMedia(input, settings, transportMedia);
     // Filtered segments still supply document-scoped transport context for their playlist.
     if (
       !detected &&

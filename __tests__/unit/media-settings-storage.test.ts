@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing';
 import {
   loadSnapshot,
+  loadDesktopMemory,
+  rememberDesktop,
   saveSnapshot,
   updateMediaSettings,
   updateSettings,
@@ -10,6 +13,28 @@ import {
 import { createDefaultSnapshot, parseMediaSettings } from '@/lib/schema';
 beforeEach(() => fakeBrowser.reset());
 describe('media settings ownership', () => {
+  it('reads the entire snapshot in one browser call', async () => {
+    const get = vi.spyOn(browser.storage.local, 'get');
+    try {
+      expect(await loadSnapshot()).toEqual(createDefaultSnapshot());
+      expect(get).toHaveBeenCalledTimes(1);
+    } finally {
+      get.mockRestore();
+    }
+  });
+
+  it('retries the same desktop identity after a failed write', async () => {
+    const desktop = { product: 'rayburst', version: '4.1.1', protocol: 3 } as const;
+    const set = vi.spyOn(browser.storage.local, 'set').mockRejectedValueOnce(new Error('quota'));
+    try {
+      await expect(rememberDesktop(desktop)).rejects.toThrow('quota');
+      await rememberDesktop(desktop);
+      expect((await loadDesktopMemory()).desktop).toEqual(desktop);
+    } finally {
+      set.mockRestore();
+    }
+  });
+
   it('retains concurrent edits across independent settings writers', async () => {
     await saveSnapshot(createDefaultSnapshot());
     await Promise.all([

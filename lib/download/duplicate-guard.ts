@@ -11,6 +11,7 @@ export interface DuplicateDownloadInput {
 
 export interface DuplicateDownloadReservation {
   keys: string[];
+  entry: GuardEntry;
 }
 
 type DuplicateDownloadDecision =
@@ -89,13 +90,13 @@ export class DuplicateDownloadGuard {
       this.entries.set(key, entry);
     }
 
-    return { blocked: false, reservation: { keys } };
+    return { blocked: false, reservation: { keys, entry } };
   }
 
   release(reservation: DuplicateDownloadReservation | undefined): void {
     if (!reservation) return;
     for (const key of reservation.keys) {
-      this.entries.delete(key);
+      if (this.entries.get(key) === reservation.entry) this.entries.delete(key);
     }
   }
 

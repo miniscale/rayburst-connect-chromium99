@@ -27,6 +27,7 @@ function scenario(conflict: boolean) {
     );
   };
   git(upstream, 'init', '-b', 'main');
+  git(upstream, 'config', 'core.autocrlf', 'false');
   writeFileSync(join(upstream, 'source.txt'), 'original\n');
   mkdirSync(join(upstream, '.github'));
   writeFileSync(join(upstream, '.github/owned.yml'), 'upstream\n');
@@ -35,6 +36,7 @@ function scenario(conflict: boolean) {
   // Match the derivative's independent initial import, without shared commit ancestry.
   mkdirSync(local);
   git(local, 'init', '-b', 'master');
+  git(local, 'config', 'core.autocrlf', 'false');
   mkdirSync(join(local, '.github'));
   writeFileSync(join(local, 'source.txt'), 'original\n');
   writeFileSync(join(local, '.github/upstream-revision'), base + '\n');

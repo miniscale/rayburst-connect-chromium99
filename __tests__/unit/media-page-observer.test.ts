@@ -13,6 +13,31 @@ afterEach(() => {
 });
 
 describe('page media observation', () => {
+  it('scans nested additions once without missing their media', async () => {
+    const send = vi
+      .fn<(message: MediaObservations) => Promise<void>>()
+      .mockResolvedValue(undefined);
+    const observer = observePageMedia(send);
+    try {
+      await vi.advanceTimersByTimeAsync(600);
+      const parent = document.createElement('section');
+      document.body.append(parent);
+      const child = document.createElement('div');
+      const scan = vi.spyOn(child, 'querySelectorAll');
+      parent.append(child);
+      const video = document.createElement('video');
+      video.src = 'https://example.com/nested.mp4';
+      child.append(video);
+      await vi.advanceTimersByTimeAsync(800);
+      expect(send.mock.calls.flatMap(([msg]) => msg.observations)).toContainEqual(
+        expect.objectContaining({ url: video.src }),
+      );
+      expect(scan).not.toHaveBeenCalledWith('*');
+    } finally {
+      observer.stop();
+    }
+  });
+
   it('discovers dynamically inserted media in open shadow trees without modifying playback APIs', async () => {
     const send = vi
       .fn<(message: MediaObservations) => Promise<void>>()

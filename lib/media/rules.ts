@@ -52,9 +52,12 @@ export function testMediaRegex(rule: MediaRegexRule, url: string) {
 }
 
 /** Explicit rules override type policy; disabled extensions never fall through to MIME. */
-export function selectMedia(input: MediaObservation, settings: MediaSettings) {
-  const detected = detectMedia(input);
-  if (!mediaUrl(input.url)) return null;
+export function selectMedia(
+  input: MediaObservation,
+  settings: MediaSettings,
+  detected = detectMedia(input),
+) {
+  if (!detected && !mediaUrl(input.url)) return null;
   if (input.status !== undefined && ![200, 206, 304].includes(input.status)) return null;
   if (detected?.kind === 'embedded') return detected;
   for (const rule of settings.regexRules) {

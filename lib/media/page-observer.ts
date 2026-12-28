@@ -13,9 +13,9 @@ export function observePageMedia(send: (message: MediaObservations) => Promise<u
   let scanTimer: ReturnType<typeof setTimeout> | undefined;
 
   function publish(observation: Observation) {
-    if (stopped || !detectMedia(observation)) return;
+    if (stopped || observation.url.length > 16_384) return;
     const key = `${observation.evidence}:${observation.url}:${observation.mime ?? ''}`;
-    if (seen.has(key)) return;
+    if (seen.has(key) || !detectMedia(observation)) return;
     if (seen.size >= 256) seen.delete(seen.values().next().value ?? '');
     seen.add(key);
     pending.push(observation);
@@ -104,10 +104,11 @@ export function observePageMedia(send: (message: MediaObservations) => Promise<u
       if (root instanceof HTMLSourceElement && root.parentElement) inspect(root.parentElement);
       if (root.shadowRoot) scan(root.shadowRoot);
     } else attach(root);
-    root.querySelectorAll('video,audio').forEach(inspect);
     // Open shadow trees have independent mutation and event boundaries.
-    for (const element of root.querySelectorAll('*'))
+    for (const element of root.querySelectorAll('*')) {
+      if (element instanceof HTMLMediaElement) inspect(element);
       if (element.shadowRoot) scan(element.shadowRoot);
+    }
   }
 
   function scheduleScan(root: Document | ShadowRoot | Element = document) {
@@ -119,7 +120,12 @@ export function observePageMedia(send: (message: MediaObservations) => Promise<u
     if (scanTimer !== undefined) return;
     scanTimer = setTimeout(() => {
       scanTimer = undefined;
-      for (const target of scanRoots) scan(target);
+      for (const target of scanRoots) {
+        // Check the current tree, not the insertion order: nodes may have moved.
+        let parent = target.parentElement;
+        while (parent && !scanRoots.has(parent)) parent = parent.parentElement;
+        if (!parent) scan(target);
+      }
       scanRoots.clear();
     }, 350);
   }

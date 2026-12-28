@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 import { fakeBrowser } from 'wxt/testing';
 import { createMediaCatalog } from '@/lib/media/catalog';
 import {
+  MEDIA_MAX_CANDIDATES,
   MEDIA_MAX_PER_TAB,
   MEDIA_RETENTION_MS,
   MEDIA_SESSION_KEY,
@@ -16,6 +17,34 @@ beforeEach(() => {
 });
 
 describe('media session ownership', () => {
+  it('keeps the latest timestamp and title when a stale hint arrives', async () => {
+    const catalog = createMediaCatalog();
+    const first = mediaCandidate();
+    await Promise.all([
+      catalog.observe(first),
+      catalog.observe({
+        ...first,
+        id: crypto.randomUUID(),
+        lastSeen: first.lastSeen - 10,
+        title: '',
+      }),
+    ]);
+    expect(await catalog.run((state) => state.candidates)).toEqual([first]);
+  });
+
+  it('does not evict other tabs for entries exceeding the per-tab limit', async () => {
+    const catalog = createMediaCatalog();
+    const other = mediaCandidate({ tabId: 3, lastSeen: Date.now() - 1000 });
+    await catalog.run((state) => {
+      state.candidates.push(other);
+      for (let i = 0; i < MEDIA_MAX_CANDIDATES; i++)
+        state.candidates.push(mediaCandidate({ tabId: i % 2, url: `https://example.com/${i}` }));
+    }, true);
+    expect(
+      await catalog.run((state) => state.candidates.some((item) => item.id === other.id)),
+    ).toBe(true);
+  });
+
   it('keeps network credentials when an inline playlist arrives in the same batch', async () => {
     const catalog = createMediaCatalog();
     const first = mediaCandidate({
@@ -37,6 +66,8 @@ describe('media session ownership', () => {
       }),
     ]);
     expect(await catalog.run((state) => state.candidates)).toEqual([{ ...first, input }]);
+    await catalog.observe({ ...first, kind: 'file', lastSeen: first.lastSeen + 1 });
+    expect(await catalog.run((state) => state.candidates)).toMatchObject([{ kind: 'hls', input }]);
   });
   it('does not resurrect observations after a clear races the capture batch', async () => {
     const catalog = createMediaCatalog();

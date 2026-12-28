@@ -5,6 +5,7 @@
  * writes are re-parsed, which both validates and strips Vue reactivity
  * proxies / extra properties before they hit extension storage.
  */
+import { browser } from 'wxt/browser';
 import { storage } from 'wxt/utils/storage';
 import {
   parseConnectionConfig,
@@ -47,10 +48,7 @@ const local = (key: StorageKey) => `local:${key}` as const;
 // ─── Reads ──────────────────────────────────────────────
 
 export async function loadSnapshot(): Promise<StorageSnapshot> {
-  const entries = await Promise.all(
-    SETTINGS_STORAGE_KEYS.map(async (key) => [key, await storage.getItem(local(key))] as const),
-  );
-  return parseSnapshot(Object.fromEntries(entries));
+  return parseSnapshot(await browser.storage.local.get([...SETTINGS_STORAGE_KEYS]));
 }
 
 export async function loadDiagnosticEvents(): Promise<DiagnosticEvent[]> {
@@ -122,14 +120,20 @@ export async function updateDesktopMemory(patch: Partial<DesktopMemory>): Promis
   });
 }
 
-let rememberedDesktop = '';
+let rememberedDesktop: { key: string; write: Promise<void> } | undefined;
 
 /** Records the desktop that answered; cheap enough to call on every answer. */
 export async function rememberDesktop(desktop: DesktopIdentity): Promise<void> {
   const key = JSON.stringify(desktop);
-  if (key === rememberedDesktop) return;
-  rememberedDesktop = key;
-  await updateDesktopMemory({ desktop });
+  if (key === rememberedDesktop?.key) return rememberedDesktop.write;
+  const pending = { key, write: updateDesktopMemory({ desktop }) };
+  rememberedDesktop = pending;
+  try {
+    await pending.write;
+  } catch (error) {
+    if (rememberedDesktop === pending) rememberedDesktop = undefined;
+    throw error;
+  }
 }
 
 export async function saveDiagnosticEvents(events: DiagnosticEvent[]): Promise<void> {

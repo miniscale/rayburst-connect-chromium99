@@ -17,6 +17,8 @@ import { mediaIdentity } from './detection';
  * its memory without bound. Observation writes persist at most this often.
  */
 const OBSERVATION_PERSIST_MS = 1000;
+const MAX_SESSION_BYTES = 6 * 1024 * 1024;
+const encoder = new TextEncoder();
 
 /** `later` is for passive observations: kept in memory now, persisted within a second. */
 type Write = boolean | 'later';
@@ -85,29 +87,32 @@ export function createMediaCatalog() {
         )
         .map((operation) => operation.candidateId),
     );
+    const counts = new Map<number, number>();
     state.candidates = state.candidates
       .filter((item) => item.lastSeen >= cutoff || activeIds.has(item.id))
       .sort(
         (a, b) =>
           Number(activeIds.has(b.id)) - Number(activeIds.has(a.id)) || b.lastSeen - a.lastSeen,
       )
+      .filter((item) => {
+        const count = (counts.get(item.tabId) ?? 0) + 1;
+        counts.set(item.tabId, count);
+        return count <= MEDIA_MAX_PER_TAB;
+      })
       .slice(0, MEDIA_MAX_CANDIDATES);
-    const counts = new Map<number, number>();
-    state.candidates = state.candidates.filter((item) => {
-      const count = (counts.get(item.tabId) ?? 0) + 1;
-      counts.set(item.tabId, count);
-      return count <= MEDIA_MAX_PER_TAB;
-    });
     const ids = new Set(state.candidates.map((item) => item.id));
     state.operations = state.operations.filter((operation) => ids.has(operation.candidateId));
     state.contexts = state.contexts
       .filter((context) => context.capturedAt >= cutoff)
       .sort((a, b) => b.capturedAt - a.capturedAt)
       .slice(0, 128);
-    const bytes = () => new TextEncoder().encode(JSON.stringify(state)).byteLength;
+    const bytes = () => encoder.encode(JSON.stringify(state)).byteLength;
     // Leave headroom inside the browser's 10 MB session quota for other extension data.
-    while (bytes() > 6 * 1024 * 1024 && state.contexts.length) state.contexts.pop();
-    while (bytes() > 6 * 1024 * 1024 && state.candidates.length) {
+    while (bytes() > MAX_SESSION_BYTES) {
+      if (state.contexts.length) {
+        state.contexts.pop();
+        continue;
+      }
       const removable = findLastIndex(
         state.candidates,
         (item) =>
@@ -135,21 +140,28 @@ export function createMediaCatalog() {
     return transact(action, write);
   }
   function merge(existing: MediaCandidate, incoming: MediaCandidate) {
-    const { id, firstSeen, context, input, ranged } = existing;
-    if (incoming.evidence === 'network' || existing.evidence !== 'network')
-      Object.assign(existing, incoming);
+    const { id, firstSeen, lastSeen, title, pageUrl, frameUrl, context, input, kind, ranged } =
+      existing;
+    const newer = incoming.lastSeen >= lastSeen;
+    const preferIncoming =
+      (incoming.evidence === 'network') === (existing.evidence === 'network')
+        ? newer
+        : incoming.evidence === 'network';
+    if (preferIncoming) Object.assign(existing, incoming);
     Object.assign(existing, {
       id,
       firstSeen,
-      lastSeen: Math.max(existing.lastSeen, incoming.lastSeen),
-      title: incoming.title || existing.title,
-      pageUrl: incoming.pageUrl,
-      context: incoming.context ?? context,
-      input: incoming.input ?? input,
+      lastSeen: Math.max(lastSeen, incoming.lastSeen),
+      title: newer ? incoming.title || title : title || incoming.title,
+      pageUrl: newer ? incoming.pageUrl : pageUrl,
+      frameUrl: newer ? incoming.frameUrl : frameUrl,
+      context: newer ? (incoming.context ?? context) : (context ?? incoming.context),
+      input: newer ? (incoming.input ?? input) : (input ?? incoming.input),
     });
     // One ranged response marks the whole file as a track the player streams.
     if (ranged || incoming.ranged) existing.ranged = true;
-    if (incoming.input?.manifests.length) existing.kind = incoming.kind;
+    if (existing.input?.manifests.length)
+      existing.kind = existing.input === incoming.input ? incoming.kind : kind;
   }
   function observe(candidate: MediaCandidate): Promise<void> {
     const identity = mediaIdentity(candidate);
@@ -157,20 +169,19 @@ export function createMediaCatalog() {
     if (pending) merge(pending, candidate);
     else observations.set(identity, structuredClone(candidate));
     flush ??= new Promise<void>((resolve) => setTimeout(resolve, 80)).then(async () => {
-      const batch = [...observations.values()];
+      const batch = new Map(observations);
       observations.clear();
       flush = undefined;
       await transact((state) => {
-        for (const candidate of batch) {
-          const existing = state.candidates.find(
-            (item) => mediaIdentity(item) === mediaIdentity(candidate),
-          );
-          if (!existing) {
-            state.candidates.push(candidate);
-            continue;
-          }
+        for (const existing of state.candidates) {
+          const key = mediaIdentity(existing);
+          const candidate = batch.get(key);
+          if (!candidate) continue;
           merge(existing, candidate);
+          batch.delete(key);
+          if (!batch.size) break;
         }
+        for (const candidate of batch.values()) state.candidates.push(candidate);
       }, 'later');
     });
     return flush;

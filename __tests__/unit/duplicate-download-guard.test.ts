@@ -12,6 +12,17 @@ const input = {
 };
 
 describe('DuplicateDownloadGuard', () => {
+  it('keeps a newer reservation when an expired handoff fails', () => {
+    let now = 1000;
+    const guard = new DuplicateDownloadGuard(() => now);
+    const first = guard.reserve(input, settings);
+    if (first.blocked) throw new Error('expected reservation');
+    now += 10_000;
+    expect(guard.reserve(input, settings).blocked).toBe(false);
+    guard.release(first.reservation);
+    expect(guard.reserve(input, settings).blocked).toBe(true);
+  });
+
   it('blocks a repeated URL inside the configured window and notifies once', () => {
     let now = 1_000;
     const guard = new DuplicateDownloadGuard(() => now);
